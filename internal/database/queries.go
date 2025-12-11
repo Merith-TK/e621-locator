@@ -58,7 +58,7 @@ func (db *DB) GetPostsPaginated(limit, offset int) ([]PostWithTags, error) {
 }
 
 // GetPostByIDWithTags returns a post with all its tags
-func (db *DB) GetPostByIDWithTags(postID int64) (*PostWithTags, error) {
+func (db *DB) GetPostByIDWithTags(postID string) (*PostWithTags, error) {
 	query := `
 		SELECT id, e621_post_id, md5_hash, original_filename, local_path, 
 		       rating, score, fav_count, uploader_id, description, 
@@ -231,7 +231,7 @@ func (db *DB) GetTotalPostCount() (int, error) {
 }
 
 // DeletePost deletes a post and its associated data
-func (db *DB) DeletePost(postID int64) error {
+func (db *DB) DeletePost(postID string) error {
 	tx, err := db.conn.Begin()
 	if err != nil {
 		return err

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/Merith-TK/e621-locator/internal/cache"
 	"github.com/Merith-TK/e621-locator/internal/config"
@@ -137,59 +138,108 @@ func processFile(filePath string, db *database.DB, cacheDB *cache.CacheDB, cfg *
 		return fmt.Errorf("cache lookup failed: %w", err)
 	}
 
-	if cachePost == nil {
-		fmt.Printf("  ❓ Not found in e621 database\n")
-		stats.NotFound++
-		return nil
-	}
-
-	fmt.Printf("  ✅ Found: e621 post #%d\n", cachePost.ID)
-
 	// Prepare file paths
 	originalFilename := filepath.Base(filePath)
 	ext := filepath.Ext(filePath)
-	newFilename := fmt.Sprintf("%d_%s%s", cachePost.ID, md5Hash, ext)
-	newPath := filepath.Join(cfg.ImageStorePath, newFilename)
 
-	// Parse tags from tag_string
-	tagNames := strings.Fields(cachePost.TagString) // Split space-separated tags
-
-	// Resolve tag IDs
-	tagIDs, err := db.ResolveTagIDs(tagNames)
-	if err != nil {
-		return fmt.Errorf("failed to resolve tag IDs: %w", err)
-	}
-
-	fmt.Printf("  🏷️  Tags: %d found\n", len(tagIDs))
-
-	// Parse sources (space or newline separated)
+	var newFilename string
+	var dbPost *database.Post
+	var tagIDs []int64
 	var sources []string
-	if cachePost.Source != "" {
-		sources = strings.Fields(cachePost.Source)
-	}
-
-	// Create post record
-	dbPost := &database.Post{
-		E621PostID:       cachePost.ID,
-		MD5Hash:          md5Hash,
-		OriginalFilename: originalFilename,
-		LocalPath:        newPath,
-		Rating:           cachePost.Rating,
-		Score:            cachePost.Score,
-		FavCount:         cachePost.FavCount,
-		UploaderID:       cachePost.UploaderID,
-		Description:      cachePost.Description,
-		CommentCount:     cachePost.CommentCount,
-		CreatedAt:        cachePost.CreatedAt,
-		UpdatedAt:        cachePost.UpdatedAt,
-	}
-
-	// Note: Pools would need to be parsed from a separate cache table
-	// For now, leaving empty
 	var poolIDs []int64
+	var parentID *int64
+
+	if cachePost == nil {
+		// Local-only file - not in e621 database
+		fmt.Printf("  📁 Local file (not in e621 database)\n")
+
+		// For local files, InsertPost will generate a "locN" ID
+		// We just need to set E621PostID to 0 to indicate it's local
+		newFilename = fmt.Sprintf("local_%s%s", md5Hash, ext) // Temporary name, will be renamed after getting locN
+		newPath := filepath.Join(cfg.ImageStorePath, newFilename)
+
+		dbPost = &database.Post{
+			E621PostID:       0, // 0 indicates local-only file
+			MD5Hash:          md5Hash,
+			OriginalFilename: originalFilename,
+			LocalPath:        newPath,
+			Rating:           "u", // Unknown rating for local files
+			Score:            0,
+			FavCount:         0,
+			UploaderID:       0,
+			Description:      "",
+			CommentCount:     0,
+			CreatedAt:        time.Now(),
+			UpdatedAt:        time.Now(),
+		}
+
+		tagIDs = []int64{} // No tags for local files initially
+		sources = []string{}
+		poolIDs = []int64{}
+		parentID = nil
+	} else {
+		// e621 file - found in cache
+		fmt.Printf("  ✅ Found: e621 post #%d\n", cachePost.ID)
+
+		newFilename = fmt.Sprintf("%d_%s%s", cachePost.ID, md5Hash, ext)
+		newPath := filepath.Join(cfg.ImageStorePath, newFilename)
+
+		// Parse tags from tag_string
+		tagNames := strings.Fields(cachePost.TagString) // Split space-separated tags
+
+		// Resolve tag IDs
+		tagIDs, err = db.ResolveTagIDs(tagNames)
+		if err != nil {
+			return fmt.Errorf("failed to resolve tag IDs: %w", err)
+		}
+
+		fmt.Printf("  🏷️  Tags: %d found\n", len(tagIDs))
+
+		// Parse sources (space or newline separated)
+		if cachePost.Source != "" {
+			sources = strings.Fields(cachePost.Source)
+		}
+
+		dbPost = &database.Post{
+			E621PostID:       cachePost.ID,
+			MD5Hash:          md5Hash,
+			OriginalFilename: originalFilename,
+			LocalPath:        newPath,
+			Rating:           cachePost.Rating,
+			Score:            cachePost.Score,
+			FavCount:         cachePost.FavCount,
+			UploaderID:       cachePost.UploaderID,
+			Description:      cachePost.Description,
+			CommentCount:     cachePost.CommentCount,
+			CreatedAt:        cachePost.CreatedAt,
+			UpdatedAt:        cachePost.UpdatedAt,
+		}
+
+		poolIDs = []int64{} // Pools would need separate cache table
+		parentID = cachePost.ParentID
+	}
+
+	newPath := dbPost.LocalPath
 
 	if !dryRun {
-		// Copy or move file to storage
+		// Only insert into database if not already there
+		if existingPost == nil {
+			// Insert into database first (this sets dbPost.ID)
+			if err := db.InsertPost(dbPost, tagIDs, sources, poolIDs, parentID); err != nil {
+				return fmt.Errorf("failed to insert into database: %w", err)
+			}
+			fmt.Printf("  � Saved to database with ID: %s\n", dbPost.ID)
+
+			// For local files, update the filename with the generated locN ID
+			if dbPost.E621PostID == 0 {
+				correctFilename := fmt.Sprintf("%s_%s%s", dbPost.ID, md5Hash, ext)
+				correctPath := filepath.Join(cfg.ImageStorePath, correctFilename)
+				dbPost.LocalPath = correctPath
+				newPath = correctPath
+			}
+		}
+
+		// Now copy or move file to final location
 		if copyFiles {
 			// Copy file
 			input, err := os.ReadFile(filePath)
@@ -205,23 +255,10 @@ func processFile(filePath string, db *database.DB, cacheDB *cache.CacheDB, cfg *
 			if err := os.Rename(filePath, newPath); err != nil {
 				return fmt.Errorf("failed to move file: %w", err)
 			}
-			fmt.Printf("  📁 Moved to: %s\n", newPath)
+			fmt.Printf("  � Moved to: %s\n", newPath)
 		}
 
-		// Only insert into database if not already there
-		if existingPost == nil {
-			// Insert into database
-			if err := db.InsertPost(dbPost, tagIDs, sources, poolIDs, cachePost.ParentID); err != nil {
-				// Try to rollback file operation on error
-				if copyFiles {
-					_ = os.Remove(newPath)
-				} else {
-					_ = os.Rename(newPath, filePath)
-				}
-				return fmt.Errorf("failed to insert into database: %w", err)
-			}
-			fmt.Printf("  💾 Saved to database\n")
-		} else {
+		if existingPost != nil {
 			fmt.Printf("  💾 Database entry already exists\n")
 		}
 	} else {

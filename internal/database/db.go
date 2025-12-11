@@ -15,7 +15,7 @@ type DB struct {
 
 // Post represents a stored e621 post with local file information
 type Post struct {
-	ID               int64
+	ID               string // Either e621 post ID as string, or "locN" for local-only files
 	E621PostID       int64
 	MD5Hash          string
 	OriginalFilename string
@@ -153,9 +153,10 @@ func (db *DB) createTables() error {
 	);
 
 	-- User's post data (only for local images)
+	-- id is TEXT: either e621 post ID as string, or "locN" for local-only files
 	CREATE TABLE IF NOT EXISTS posts (
-		id INTEGER PRIMARY KEY AUTOINCREMENT,
-		e621_post_id INTEGER UNIQUE,
+		id TEXT PRIMARY KEY,
+		e621_post_id INTEGER,
 		md5_hash TEXT UNIQUE NOT NULL,
 		original_filename TEXT NOT NULL,
 		local_path TEXT NOT NULL,

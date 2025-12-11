@@ -143,10 +143,9 @@ func (s *Server) handleGallery(w http.ResponseWriter, r *http.Request) {
 
 // handlePost shows a single post detail page
 func (s *Server) handlePost(w http.ResponseWriter, r *http.Request) {
-	// Extract post ID from URL
-	idStr := r.URL.Path[len("/post/"):]
-	postID, err := strconv.ParseInt(idStr, 10, 64)
-	if err != nil {
+	// Extract post ID from URL (now a string)
+	postID := r.URL.Path[len("/post/"):]
+	if postID == "" {
 		http.NotFound(w, r)
 		return
 	}
@@ -165,7 +164,7 @@ func (s *Server) handlePost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := map[string]interface{}{
-		"Title": fmt.Sprintf("Post #%d", post.E621PostID),
+		"Title": fmt.Sprintf("Post #%s", postID),
 		"Post":  post,
 	}
 

@@ -14,25 +14,42 @@ func (db *DB) InsertPost(post *Post, tagIDs []int64, sources []string, poolIDs [
 	}
 	defer tx.Rollback()
 
-	// Insert post
-	result, err := tx.Exec(`
+	// Determine the post ID
+	var postID string
+	if post.E621PostID > 0 {
+		// Use e621 post ID as string
+		postID = fmt.Sprintf("%d", post.E621PostID)
+	} else {
+		// Generate a local ID by finding the next available locN number
+		var maxLocalNum int
+		err := tx.QueryRow(`
+			SELECT COALESCE(MAX(CAST(SUBSTR(id, 4) AS INTEGER)), 0)
+			FROM posts
+			WHERE id LIKE 'loc%'
+		`).Scan(&maxLocalNum)
+		if err != nil {
+			return fmt.Errorf("failed to get next local ID: %w", err)
+		}
+		postID = fmt.Sprintf("loc%d", maxLocalNum+1)
+	}
+
+	// Set the ID on the post object
+	post.ID = postID
+
+	// Insert post with explicit ID
+	_, err = tx.Exec(`
 		INSERT INTO posts (
-			e621_post_id, md5_hash, original_filename, local_path,
+			id, e621_post_id, md5_hash, original_filename, local_path,
 			rating, score, fav_count, uploader_id,
 			description, comment_count, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`,
-		post.E621PostID, post.MD5Hash, post.OriginalFilename, post.LocalPath,
+		postID, post.E621PostID, post.MD5Hash, post.OriginalFilename, post.LocalPath,
 		post.Rating, post.Score, post.FavCount, post.UploaderID,
 		post.Description, post.CommentCount, post.CreatedAt, post.UpdatedAt,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to insert post: %w", err)
-	}
-
-	postID, err := result.LastInsertId()
-	if err != nil {
-		return fmt.Errorf("failed to get post ID: %w", err)
 	}
 
 	// Insert post-tag associations
@@ -159,7 +176,7 @@ func (db *DB) GetPostByMD5(md5Hash string) (*Post, error) {
 }
 
 // GetTagsForPost retrieves all tags for a post (with tag info from tags table)
-func (db *DB) GetTagsForPost(postID int64) ([]Tag, error) {
+func (db *DB) GetTagsForPost(postID string) ([]Tag, error) {
 	rows, err := db.conn.Query(`
 		SELECT t.id, t.name, t.category, t.post_count
 		FROM tags t
