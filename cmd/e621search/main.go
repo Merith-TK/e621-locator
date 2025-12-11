@@ -26,14 +26,22 @@ func run() error {
 	dryRunShort := flag.Bool("n", false, "Don't move files, just report what would be done (short)")
 	copyFiles := flag.Bool("copy-files", false, "Copy files instead of moving them")
 	updateCache := flag.Bool("update-cache", false, "Force update of e621 cache database")
-	srv := flag.Bool("srv", false, "Start web GUI server (not yet implemented)")
+	srv := flag.Bool("srv", false, "Start web GUI server")
+	srvAddr := flag.String("addr", ":8080", "Web server address (default :8080)")
 	flag.Parse()
 
 	isDryRun := *dryRun || *dryRunShort
 	shouldCopy := *copyFiles
 
+	// Load configuration
+	cfg, err := config.Load()
+	if err != nil {
+		return fmt.Errorf("failed to load config: %w", err)
+	}
+
+	// If starting web server
 	if *srv {
-		return fmt.Errorf("web GUI server not yet implemented")
+		return startWebServer(cfg, *srvAddr)
 	}
 
 	// Handle cache update
@@ -47,11 +55,7 @@ func run() error {
 		importPath = flag.Arg(0)
 	}
 
-	// Load configuration
-	cfg, err := config.Load()
-	if err != nil {
-		return fmt.Errorf("failed to load config: %w", err)
-	}
+	// Configuration already loaded above
 
 	fmt.Printf("E621 Locator v1.0\n")
 	fmt.Printf("Import path: %s\n", importPath)

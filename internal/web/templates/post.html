@@ -1,0 +1,59 @@
+{{template "base.html" .}}
+
+{{define "content"}}
+<div class="post-detail">
+    <div class="post-header">
+        <h1>Post #{{.Post.E621PostID}}</h1>
+        <div class="post-meta">
+            <span class="rating rating-{{.Post.Post.Rating}}">{{.Post.Post.Rating}}</span>
+            <span class="score">Score: {{.Post.Post.Score}}</span>
+            <span class="favs">Favs: {{.Post.Post.FavCount}}</span>
+            <span class="comments">Comments: {{.Post.Post.CommentCount}}</span>
+        </div>
+    </div>
+
+    <div class="post-image">
+        <img src="/images/{{.Post.Post.MD5Hash}}{{fileExt .Post.Post.LocalPath}}" 
+             alt="Post #{{.Post.E621PostID}}">
+    </div>
+
+    <div class="post-info">
+        <div class="info-section">
+            <h2>Information</h2>
+            <table class="info-table">
+                <tr>
+                    <td>e621 Post:</td>
+                    <td><a href="https://e621.net/posts/{{.Post.E621PostID}}" target="_blank">#{{.Post.E621PostID}}</a></td>
+                </tr>
+                <tr>
+                    <td>MD5:</td>
+                    <td><code>{{.Post.Post.MD5Hash}}</code></td>
+                </tr>
+                <tr>
+                    <td>Original Filename:</td>
+                    <td>{{.Post.Post.OriginalFilename}}</td>
+                </tr>
+                <tr>
+                    <td>Uploaded:</td>
+                    <td>{{.Post.Post.CreatedAt.Format "2006-01-02 15:04:05"}}</td>
+                </tr>
+                {{if .Post.Post.Description}}
+                <tr>
+                    <td>Description:</td>
+                    <td>{{.Post.Post.Description}}</td>
+                </tr>
+                {{end}}
+            </table>
+        </div>
+
+        <div class="info-section">
+            <h2>Tags ({{len .Post.Tags}})</h2>
+            <div class="tags-list">
+                {{range .Post.Tags}}
+                <a href="/search?q={{.Name}}" class="tag tag-category-{{.Category}}">{{.Name}}</a>
+                {{end}}
+            </div>
+        </div>
+    </div>
+</div>
+{{end}}

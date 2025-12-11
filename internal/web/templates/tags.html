@@ -1,0 +1,28 @@
+{{template "base.html" .}}
+
+{{define "content"}}
+<div class="tags-header">
+    <h1>Tags</h1>
+    <p>Browse tags by category</p>
+</div>
+
+{{range $category, $catName := .Categories}}
+    {{with index $.TagsByCategory $category}}
+    <div class="tag-category-section">
+        <h2>{{$catName}} Tags</h2>
+        <div class="tags-grid">
+            {{range .}}
+            <a href="/search?q={{.Name}}" class="tag tag-category-{{.Category}}">
+                <span class="tag-name">{{.Name}}</span>
+                <span class="tag-count">{{.UsageCount}}</span>
+            </a>
+            {{end}}
+        </div>
+    </div>
+    {{end}}
+{{end}}
+
+{{if not .TagsByCategory}}
+<p>No tags found in your collection yet.</p>
+{{end}}
+{{end}}

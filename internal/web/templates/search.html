@@ -1,0 +1,63 @@
+{{template "base.html" .}}
+
+{{define "content"}}
+<div class="search-header">
+    <h1>Search</h1>
+    <form class="search-form" method="get" action="/search">
+        <div class="search-row">
+            <input type="text" name="q" placeholder="Enter tags..." value="{{.Query}}" class="search-input">
+            <button type="submit" class="btn btn-primary">Search</button>
+        </div>
+        <div class="search-filters">
+            <label>
+                Rating:
+                <select name="rating">
+                    <option value="">Any</option>
+                    <option value="s" {{if eq .Rating "s"}}selected{{end}}>Safe</option>
+                    <option value="q" {{if eq .Rating "q"}}selected{{end}}>Questionable</option>
+                    <option value="e" {{if eq .Rating "e"}}selected{{end}}>Explicit</option>
+                </select>
+            </label>
+            <label>
+                Min Score:
+                <input type="number" name="min_score" value="{{.MinScore}}" placeholder="0">
+            </label>
+        </div>
+    </form>
+</div>
+
+{{if .Query}}
+<div class="search-results">
+    <h2>Results for "{{.Query}}"</h2>
+    
+    <div class="gallery-grid">
+        {{range .Posts}}
+        <div class="gallery-item">
+            <a href="/post/{{.Post.ID}}">
+                <img src="/images/{{.Post.MD5Hash}}{{fileExt .Post.LocalPath}}" 
+                     alt="Post #{{.Post.E621PostID}}"
+                     loading="lazy">
+            </a>
+            <div class="item-info">
+                <span class="rating rating-{{.Post.Rating}}">{{.Post.Rating}}</span>
+                <span class="score">⬆ {{.Post.Score}}</span>
+                <span class="tags-count">🏷️ {{len .Tags}}</span>
+            </div>
+        </div>
+        {{else}}
+        <p>No results found for your search.</p>
+        {{end}}
+    </div>
+</div>
+{{else}}
+<div class="search-help">
+    <h2>Search Help</h2>
+    <p>Enter tags separated by spaces to search for posts.</p>
+    <ul>
+        <li><strong>Single tag:</strong> <code>fox</code></li>
+        <li><strong>Multiple tags:</strong> <code>fox canine</code></li>
+        <li><strong>Use filters:</strong> Select rating or minimum score</li>
+    </ul>
+</div>
+{{end}}
+{{end}}

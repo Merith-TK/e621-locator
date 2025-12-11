@@ -1,0 +1,41 @@
+{{template "base.html" .}}
+
+{{define "content"}}
+<div class="gallery-header">
+    <h1>Gallery</h1>
+    <div class="stats">
+        Showing page {{.Page}} of {{.TotalPages}}
+    </div>
+</div>
+
+<div class="gallery-grid">
+    {{range .Posts}}
+    <div class="gallery-item">
+        <a href="/post/{{.Post.ID}}">
+            <img src="/images/{{.Post.MD5Hash}}{{fileExt .Post.LocalPath}}" 
+                 alt="Post #{{.Post.E621PostID}}"
+                 loading="lazy">
+        </a>
+        <div class="item-info">
+            <span class="rating rating-{{.Post.Rating}}">{{.Post.Rating}}</span>
+            <span class="score">⬆ {{.Post.Score}}</span>
+            <span class="tags-count">🏷️ {{len .Tags}}</span>
+        </div>
+    </div>
+    {{else}}
+    <p>No posts found.</p>
+    {{end}}
+</div>
+
+<div class="pagination">
+    {{if .HasPrev}}
+    <a href="/?page={{.PrevPage}}" class="btn">← Previous</a>
+    {{end}}
+    
+    <span class="page-info">Page {{.Page}} of {{.TotalPages}}</span>
+    
+    {{if .HasNext}}
+    <a href="/?page={{.NextPage}}" class="btn">Next →</a>
+    {{end}}
+</div>
+{{end}}
