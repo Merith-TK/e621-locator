@@ -12,8 +12,8 @@
 *.dll
 *.so
 *.dylib
-e621search
-e621search.exe
+./e621search
+./e621search.exe
 
 # Test binary
 *.test
@@ -28,20 +28,10 @@ go.work.sum
 # Database and images
 .e621search.sql
 .e621search/
+e621_cache*
 import/
 
 # E621 database exports (CSV cache)
 e621_cache/
 *.csv.gz
 *.csv
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-
-# OS
-.DS_Store
-Thumbs.db
