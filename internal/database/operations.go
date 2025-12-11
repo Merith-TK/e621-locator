@@ -3,10 +3,11 @@ package database
 import (
 	"database/sql"
 	"fmt"
+	"strings"
 )
 
 // InsertPost inserts a new post and all related data into the database
-func (db *DB) InsertPost(post *Post, tags []Tag, sources []Source, pools []Pool, relationship *Relationship) error {
+func (db *DB) InsertPost(post *Post, tagIDs []int64, sources []string, poolIDs []int64, parentID *int64) error {
 	tx, err := db.conn.Begin()
 	if err != nil {
 		return fmt.Errorf("failed to begin transaction: %w", err)
@@ -17,13 +18,13 @@ func (db *DB) InsertPost(post *Post, tags []Tag, sources []Source, pools []Pool,
 	result, err := tx.Exec(`
 		INSERT INTO posts (
 			e621_post_id, md5_hash, original_filename, local_path,
-			rating, score, fav_count, uploader_id, uploader_name,
-			description, has_notes, comment_count, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			rating, score, fav_count, uploader_id,
+			description, comment_count, created_at, updated_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`,
 		post.E621PostID, post.MD5Hash, post.OriginalFilename, post.LocalPath,
-		post.Rating, post.Score, post.FavCount, post.UploaderID, post.UploaderName,
-		post.Description, post.HasNotes, post.CommentCount, post.CreatedAt, post.UpdatedAt,
+		post.Rating, post.Score, post.FavCount, post.UploaderID,
+		post.Description, post.CommentCount, post.CreatedAt, post.UpdatedAt,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to insert post: %w", err)
@@ -34,59 +35,89 @@ func (db *DB) InsertPost(post *Post, tags []Tag, sources []Source, pools []Pool,
 		return fmt.Errorf("failed to get post ID: %w", err)
 	}
 
-	// Insert tags
-	for _, tag := range tags {
+	// Insert post-tag associations
+	for _, tagID := range tagIDs {
 		_, err := tx.Exec(`
-			INSERT INTO tags (post_id, category, name) VALUES (?, ?, ?)
-		`, postID, tag.Category, tag.Name)
+			INSERT INTO post_tags (post_id, tag_id) VALUES (?, ?)
+		`, postID, tagID)
 		if err != nil {
-			return fmt.Errorf("failed to insert tag: %w", err)
+			return fmt.Errorf("failed to insert post_tag: %w", err)
 		}
 	}
 
 	// Insert sources
-	for _, source := range sources {
+	for _, url := range sources {
+		if url == "" {
+			continue
+		}
 		_, err := tx.Exec(`
-			INSERT INTO sources (post_id, url) VALUES (?, ?)
-		`, postID, source.URL)
+			INSERT INTO post_sources (post_id, url) VALUES (?, ?)
+		`, postID, url)
 		if err != nil {
 			return fmt.Errorf("failed to insert source: %w", err)
 		}
 	}
 
-	// Insert pools
-	for _, pool := range pools {
+	// Insert pool associations
+	for _, poolID := range poolIDs {
 		_, err := tx.Exec(`
-			INSERT INTO pools (post_id, pool_id) VALUES (?, ?)
-		`, postID, pool.PoolID)
+			INSERT INTO post_pools (post_id, pool_id) VALUES (?, ?)
+		`, postID, poolID)
 		if err != nil {
-			return fmt.Errorf("failed to insert pool: %w", err)
+			return fmt.Errorf("failed to insert post_pool: %w", err)
 		}
 	}
 
-	// Insert relationship if provided
-	if relationship != nil {
+	// Insert relationship if parent exists
+	if parentID != nil {
 		_, err := tx.Exec(`
-			INSERT INTO relationships (post_id, parent_id, has_children, has_active_children)
-			VALUES (?, ?, ?, ?)
-		`, postID, relationship.ParentID, relationship.HasChildren, relationship.HasActiveChildren)
+			INSERT INTO relationships (post_id, parent_id)
+			VALUES (?, ?)
+		`, postID, parentID)
 		if err != nil {
 			return fmt.Errorf("failed to insert relationship: %w", err)
-		}
-
-		// Insert child relationships
-		if relationship.ChildID != nil {
-			_, err := tx.Exec(`
-				INSERT INTO relationships (post_id, child_id)
-				VALUES (?, ?)
-			`, postID, relationship.ChildID)
-			if err != nil {
-				return fmt.Errorf("failed to insert child relationship: %w", err)
-			}
 		}
 	}
 
 	return tx.Commit()
+}
+
+// ResolveTagIDs resolves tag names to their IDs from the tags table
+func (db *DB) ResolveTagIDs(tagNames []string) ([]int64, error) {
+	if len(tagNames) == 0 {
+		return nil, nil
+	}
+
+	// Build placeholders for IN clause
+	placeholders := strings.Repeat("?,", len(tagNames))
+	placeholders = placeholders[:len(placeholders)-1] // Remove trailing comma
+
+	query := fmt.Sprintf(`
+		SELECT id FROM tags WHERE name IN (%s)
+	`, placeholders)
+
+	// Convert tagNames to []interface{} for query
+	args := make([]interface{}, len(tagNames))
+	for i, name := range tagNames {
+		args[i] = name
+	}
+
+	rows, err := db.conn.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var tagIDs []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		tagIDs = append(tagIDs, id)
+	}
+
+	return tagIDs, rows.Err()
 }
 
 // PostExists checks if a post with the given MD5 hash already exists
@@ -101,15 +132,17 @@ func (db *DB) PostExists(md5Hash string) (bool, error) {
 // GetPostByMD5 retrieves a post by its MD5 hash
 func (db *DB) GetPostByMD5(md5Hash string) (*Post, error) {
 	post := &Post{}
+	var e621PostID sql.NullInt64
+
 	err := db.conn.QueryRow(`
 		SELECT id, e621_post_id, md5_hash, original_filename, local_path,
-			rating, score, fav_count, uploader_id, uploader_name,
-			description, has_notes, comment_count, created_at, updated_at, indexed_at
+			rating, score, fav_count, uploader_id,
+			description, comment_count, created_at, updated_at, indexed_at
 		FROM posts WHERE md5_hash = ?
 	`, md5Hash).Scan(
-		&post.ID, &post.E621PostID, &post.MD5Hash, &post.OriginalFilename, &post.LocalPath,
-		&post.Rating, &post.Score, &post.FavCount, &post.UploaderID, &post.UploaderName,
-		&post.Description, &post.HasNotes, &post.CommentCount, &post.CreatedAt, &post.UpdatedAt, &post.IndexedAt,
+		&post.ID, &e621PostID, &post.MD5Hash, &post.OriginalFilename, &post.LocalPath,
+		&post.Rating, &post.Score, &post.FavCount, &post.UploaderID,
+		&post.Description, &post.CommentCount, &post.CreatedAt, &post.UpdatedAt, &post.IndexedAt,
 	)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -117,13 +150,21 @@ func (db *DB) GetPostByMD5(md5Hash string) (*Post, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	if e621PostID.Valid {
+		post.E621PostID = e621PostID.Int64
+	}
+
 	return post, nil
 }
 
-// GetTagsForPost retrieves all tags for a post
+// GetTagsForPost retrieves all tags for a post (with tag info from tags table)
 func (db *DB) GetTagsForPost(postID int64) ([]Tag, error) {
 	rows, err := db.conn.Query(`
-		SELECT id, post_id, category, name FROM tags WHERE post_id = ?
+		SELECT t.id, t.name, t.category, t.post_count
+		FROM tags t
+		JOIN post_tags pt ON t.id = pt.tag_id
+		WHERE pt.post_id = ?
 	`, postID)
 	if err != nil {
 		return nil, err
@@ -133,10 +174,17 @@ func (db *DB) GetTagsForPost(postID int64) ([]Tag, error) {
 	var tags []Tag
 	for rows.Next() {
 		var tag Tag
-		if err := rows.Scan(&tag.ID, &tag.PostID, &tag.Category, &tag.Name); err != nil {
+		if err := rows.Scan(&tag.ID, &tag.Name, &tag.Category, &tag.PostCount); err != nil {
 			return nil, err
 		}
 		tags = append(tags, tag)
 	}
 	return tags, rows.Err()
+}
+
+// GetPostCount returns the total number of posts in the database
+func (db *DB) GetPostCount() (int, error) {
+	var count int
+	err := db.conn.QueryRow("SELECT COUNT(*) FROM posts").Scan(&count)
+	return count, err
 }
