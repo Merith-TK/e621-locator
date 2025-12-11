@@ -24,6 +24,30 @@ func (db *CacheDB) ImportCSVs(csvDir string, date time.Time) error {
 		return fmt.Errorf("failed to import tags: %w", err)
 	}
 
+	// Import tag aliases (optional)
+	aliasesFile := filepath.Join(csvDir, fmt.Sprintf("tag_aliases-%s.csv", dateStr))
+	if _, err := os.Stat(aliasesFile); err == nil {
+		if err := db.importTagAliases(aliasesFile); err != nil {
+			fmt.Printf("Warning: failed to import tag aliases: %v\n", err)
+		}
+	}
+
+	// Import tag implications (optional)
+	implicationsFile := filepath.Join(csvDir, fmt.Sprintf("tag_implications-%s.csv", dateStr))
+	if _, err := os.Stat(implicationsFile); err == nil {
+		if err := db.importTagImplications(implicationsFile); err != nil {
+			fmt.Printf("Warning: failed to import tag implications: %v\n", err)
+		}
+	}
+
+	// Import pools (optional - might not exist in dumps)
+	poolsFile := filepath.Join(csvDir, fmt.Sprintf("pools-%s.csv", dateStr))
+	if _, err := os.Stat(poolsFile); err == nil {
+		if err := db.importPools(poolsFile); err != nil {
+			fmt.Printf("Warning: failed to import pools: %v\n", err)
+		}
+	}
+
 	// Import posts
 	postsFile := filepath.Join(csvDir, fmt.Sprintf("posts-%s.csv", dateStr))
 	if err := db.importPosts(postsFile); err != nil {
@@ -254,6 +278,200 @@ func parsePostRecord(record []string) (*CachePost, error) {
 // parseBool parses CSV boolean fields (t/f)
 func parseBool(s string) bool {
 	return strings.ToLower(s) == "t" || s == "true" || s == "1"
+}
+
+// importTagAliases imports the tag_aliases CSV
+func (db *CacheDB) importTagAliases(filename string) error {
+	fmt.Printf("Importing tag aliases from %s...\n", filepath.Base(filename))
+
+	file, err := os.Open(filename)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	reader := csv.NewReader(file)
+
+	// Skip header
+	if _, err := reader.Read(); err != nil {
+		return err
+	}
+
+	tx, err := db.conn.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	stmt, err := tx.Prepare(`
+		INSERT OR IGNORE INTO cache_tag_aliases (id, antecedent_name, consequent_name, status)
+		VALUES (?, ?, ?, ?)
+	`)
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+
+	count := 0
+	for {
+		record, err := reader.Read()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return err
+		}
+
+		// Parse: id, antecedent_name, consequent_name, created_at, status
+		id, _ := strconv.ParseInt(record[0], 10, 64)
+		status := record[4]
+		if status == "" {
+			status = "active"
+		}
+
+		if _, err := stmt.Exec(id, record[1], record[2], status); err != nil {
+			return err
+		}
+
+		count++
+	}
+
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+
+	fmt.Printf("  ✅ Imported %d tag aliases\n", count)
+	return nil
+}
+
+// importTagImplications imports the tag_implications CSV
+func (db *CacheDB) importTagImplications(filename string) error {
+	fmt.Printf("Importing tag implications from %s...\n", filepath.Base(filename))
+
+	file, err := os.Open(filename)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	reader := csv.NewReader(file)
+
+	// Skip header
+	if _, err := reader.Read(); err != nil {
+		return err
+	}
+
+	tx, err := db.conn.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	stmt, err := tx.Prepare(`
+		INSERT OR IGNORE INTO cache_tag_implications (id, antecedent_name, consequent_name, status)
+		VALUES (?, ?, ?, ?)
+	`)
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+
+	count := 0
+	for {
+		record, err := reader.Read()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return err
+		}
+
+		// Parse: id, antecedent_name, consequent_name, created_at, status
+		id, _ := strconv.ParseInt(record[0], 10, 64)
+		status := record[4]
+		if status == "" {
+			status = "active"
+		}
+
+		if _, err := stmt.Exec(id, record[1], record[2], status); err != nil {
+			return err
+		}
+
+		count++
+	}
+
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+
+	fmt.Printf("  ✅ Imported %d tag implications\n", count)
+	return nil
+}
+
+// importPools imports the pools CSV (if available)
+func (db *CacheDB) importPools(filename string) error {
+	fmt.Printf("Importing pools from %s...\n", filepath.Base(filename))
+
+	file, err := os.Open(filename)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	reader := csv.NewReader(file)
+	reader.LazyQuotes = true
+
+	// Skip header
+	if _, err := reader.Read(); err != nil {
+		return err
+	}
+
+	tx, err := db.conn.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	stmt, err := tx.Prepare(`
+		INSERT OR IGNORE INTO cache_pools (id, name, description, post_count)
+		VALUES (?, ?, ?, ?)
+	`)
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+
+	count := 0
+	for {
+		record, err := reader.Read()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			continue // Skip malformed rows
+		}
+
+		if len(record) < 4 {
+			continue
+		}
+
+		// Parse: id, name, description, post_count (simplified)
+		id, _ := strconv.ParseInt(record[0], 10, 64)
+		postCount, _ := strconv.Atoi(record[3])
+
+		if _, err := stmt.Exec(id, record[1], record[2], postCount); err != nil {
+			continue // Skip errors
+		}
+
+		count++
+	}
+
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+
+	fmt.Printf("  ✅ Imported %d pools\n", count)
+	return nil
 }
 
 // ExtractGZ extracts a .gz file to the same directory

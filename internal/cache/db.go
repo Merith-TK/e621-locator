@@ -118,6 +118,27 @@ func (db *CacheDB) createTables() error {
 	CREATE INDEX IF NOT EXISTS idx_cache_tags_name ON cache_tags(name);
 	CREATE INDEX IF NOT EXISTS idx_cache_tags_category ON cache_tags(category);
 
+	CREATE TABLE IF NOT EXISTS cache_pools (
+		id INTEGER PRIMARY KEY,
+		name TEXT,
+		description TEXT,
+		post_count INTEGER
+	);
+
+	CREATE TABLE IF NOT EXISTS cache_tag_aliases (
+		id INTEGER PRIMARY KEY,
+		antecedent_name TEXT,
+		consequent_name TEXT,
+		status TEXT
+	);
+
+	CREATE TABLE IF NOT EXISTS cache_tag_implications (
+		id INTEGER PRIMARY KEY,
+		antecedent_name TEXT,
+		consequent_name TEXT,
+		status TEXT
+	);
+
 	CREATE TABLE IF NOT EXISTS cache_metadata (
 		key TEXT PRIMARY KEY,
 		value TEXT
