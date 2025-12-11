@@ -27,11 +27,83 @@
     <aside class="post-sidebar">
         <div class="sidebar-section">
             <h2>Tags ({{len .Post.Tags}})</h2>
-            <div class="tags-list-vertical">
-                {{range .Post.Tags}}
-                <a href="/search?q={{.Name}}" class="tag tag-category-{{.Category}}">{{.Name}}</a>
-                {{end}}
+            
+            {{with index .TagsByCategory 1}}
+            <div class="tag-category-group">
+                <h3 class="tag-category-title">Artists</h3>
+                <div class="tags-list-vertical">
+                    {{range .}}
+                    <a href="/search?q={{.Name}}" class="tag tag-category-{{.Category}}">{{.Name}}</a>
+                    {{end}}
+                </div>
             </div>
+            {{end}}
+            
+            {{with index .TagsByCategory 4}}
+            <div class="tag-category-group">
+                <h3 class="tag-category-title">Characters</h3>
+                <div class="tags-list-vertical">
+                    {{range .}}
+                    <a href="/search?q={{.Name}}" class="tag tag-category-{{.Category}}">{{.Name}}</a>
+                    {{end}}
+                </div>
+            </div>
+            {{end}}
+            
+            {{with index .TagsByCategory 5}}
+            <div class="tag-category-group">
+                <h3 class="tag-category-title">Species</h3>
+                <div class="tags-list-vertical">
+                    {{range .}}
+                    <a href="/search?q={{.Name}}" class="tag tag-category-{{.Category}}">{{.Name}}</a>
+                    {{end}}
+                </div>
+            </div>
+            {{end}}
+            
+            {{with index .TagsByCategory 3}}
+            <div class="tag-category-group">
+                <h3 class="tag-category-title">Copyright</h3>
+                <div class="tags-list-vertical">
+                    {{range .}}
+                    <a href="/search?q={{.Name}}" class="tag tag-category-{{.Category}}">{{.Name}}</a>
+                    {{end}}
+                </div>
+            </div>
+            {{end}}
+            
+            {{with index .TagsByCategory 7}}
+            <div class="tag-category-group">
+                <h3 class="tag-category-title">Meta</h3>
+                <div class="tags-list-vertical">
+                    {{range .}}
+                    <a href="/search?q={{.Name}}" class="tag tag-category-{{.Category}}">{{.Name}}</a>
+                    {{end}}
+                </div>
+            </div>
+            {{end}}
+            
+            {{with index .TagsByCategory 8}}
+            <div class="tag-category-group">
+                <h3 class="tag-category-title">Lore</h3>
+                <div class="tags-list-vertical">
+                    {{range .}}
+                    <a href="/search?q={{.Name}}" class="tag tag-category-{{.Category}}">{{.Name}}</a>
+                    {{end}}
+                </div>
+            </div>
+            {{end}}
+            
+            {{with index .TagsByCategory 0}}
+            <div class="tag-category-group">
+                <h3 class="tag-category-title">General</h3>
+                <div class="tags-list-vertical">
+                    {{range .}}
+                    <a href="/search?q={{.Name}}" class="tag tag-category-{{.Category}}">{{.Name}}</a>
+                    {{end}}
+                </div>
+            </div>
+            {{end}}
         </div>
     </aside>
 

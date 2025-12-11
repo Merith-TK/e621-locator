@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"path/filepath"
+	"sort"
 	"strconv"
 
 	"github.com/Merith-TK/e621-locator/internal/database"
@@ -163,9 +164,23 @@ func (s *Server) handlePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Group tags by category
+	tagsByCategory := make(map[int][]database.Tag)
+	for _, tag := range post.Tags {
+		tagsByCategory[tag.Category] = append(tagsByCategory[tag.Category], tag)
+	}
+
+	// Sort tags alphabetically within each category
+	for category := range tagsByCategory {
+		sort.Slice(tagsByCategory[category], func(i, j int) bool {
+			return tagsByCategory[category][i].Name < tagsByCategory[category][j].Name
+		})
+	}
+
 	data := map[string]interface{}{
-		"Title": fmt.Sprintf("Post #%s", postID),
-		"Post":  post,
+		"Title":          fmt.Sprintf("Post #%s", postID),
+		"Post":           post,
+		"TagsByCategory": tagsByCategory,
 	}
 
 	if err := s.templates.ExecuteTemplate(w, "post.html", data); err != nil {
