@@ -10,11 +10,11 @@ import (
 
 // Config holds the application configuration
 type Config struct {
-	E621APIKey    string
-	UserAgent     string
-	DatabasePath  string
+	E621APIKey     string
+	UserAgent      string
+	DatabasePath   string
 	ImageStorePath string
-	RateLimit     int // requests per second
+	RateLimit      int // requests per second
 }
 
 // Load loads configuration from environment and sets defaults

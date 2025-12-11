@@ -30,7 +30,7 @@ func CalculateMD5(filePath string) (string, error) {
 func IsImageFile(filename string) bool {
 	ext := strings.ToLower(filepath.Ext(filename))
 	imageExts := []string{".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".webm", ".mp4", ".swf"}
-	
+
 	for _, imgExt := range imageExts {
 		if ext == imgExt {
 			return true
@@ -51,7 +51,7 @@ func GetImageFiles(dirPath string) ([]string, error) {
 		if entry.IsDir() {
 			continue
 		}
-		
+
 		filename := entry.Name()
 		if IsImageFile(filename) {
 			imageFiles = append(imageFiles, filepath.Join(dirPath, filename))

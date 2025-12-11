@@ -9,30 +9,30 @@ type PostResponse struct {
 
 // Post represents an e621 post
 type Post struct {
-	ID          int64         `json:"id"`
-	CreatedAt   time.Time     `json:"created_at"`
-	UpdatedAt   time.Time     `json:"updated_at"`
-	File        FileInfo      `json:"file"`
-	Preview     PreviewInfo   `json:"preview"`
-	Sample      SampleInfo    `json:"sample"`
-	Score       ScoreInfo     `json:"score"`
-	Tags        TagsInfo      `json:"tags"`
-	LockedTags  []string      `json:"locked_tags"`
-	ChangeSeq   int64         `json:"change_seq"`
-	Flags       FlagsInfo     `json:"flags"`
-	Rating      string        `json:"rating"`
-	FavCount    int           `json:"fav_count"`
-	Sources     []string      `json:"sources"`
-	Pools       []int64       `json:"pools"`
+	ID            int64            `json:"id"`
+	CreatedAt     time.Time        `json:"created_at"`
+	UpdatedAt     time.Time        `json:"updated_at"`
+	File          FileInfo         `json:"file"`
+	Preview       PreviewInfo      `json:"preview"`
+	Sample        SampleInfo       `json:"sample"`
+	Score         ScoreInfo        `json:"score"`
+	Tags          TagsInfo         `json:"tags"`
+	LockedTags    []string         `json:"locked_tags"`
+	ChangeSeq     int64            `json:"change_seq"`
+	Flags         FlagsInfo        `json:"flags"`
+	Rating        string           `json:"rating"`
+	FavCount      int              `json:"fav_count"`
+	Sources       []string         `json:"sources"`
+	Pools         []int64          `json:"pools"`
 	Relationships RelationshipInfo `json:"relationships"`
-	ApproverID  *int64        `json:"approver_id"`
-	UploaderID  int64         `json:"uploader_id"`
-	Description string        `json:"description"`
-	CommentCount int          `json:"comment_count"`
-	IsFavorited bool          `json:"is_favorited"`
-	HasNotes    bool          `json:"has_notes"`
-	Duration    *float64      `json:"duration"`
-	UploaderName string       `json:"uploader_name"`
+	ApproverID    *int64           `json:"approver_id"`
+	UploaderID    int64            `json:"uploader_id"`
+	Description   string           `json:"description"`
+	CommentCount  int              `json:"comment_count"`
+	IsFavorited   bool             `json:"is_favorited"`
+	HasNotes      bool             `json:"has_notes"`
+	Duration      *float64         `json:"duration"`
+	UploaderName  string           `json:"uploader_name"`
 }
 
 // FileInfo contains file information

@@ -58,11 +58,11 @@ type Pool struct {
 
 // Relationship represents parent/child relationships between posts
 type Relationship struct {
-	ID              int64
-	PostID          int64
-	ParentID        *int64 // nullable
-	ChildID         *int64 // nullable
-	HasChildren     bool
+	ID                int64
+	PostID            int64
+	ParentID          *int64 // nullable
+	ChildID           *int64 // nullable
+	HasChildren       bool
 	HasActiveChildren bool
 }
 
@@ -74,7 +74,7 @@ func Open(path string) (*DB, error) {
 	}
 
 	db := &DB{conn: conn}
-	
+
 	if err := db.createTables(); err != nil {
 		conn.Close()
 		return nil, fmt.Errorf("failed to create tables: %w", err)

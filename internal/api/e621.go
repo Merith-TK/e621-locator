@@ -11,11 +11,11 @@ import (
 
 // Client represents an e621 API client
 type Client struct {
-	apiKey     string
-	userAgent  string
-	baseURL    string
-	httpClient *http.Client
-	rateLimit  time.Duration
+	apiKey      string
+	userAgent   string
+	baseURL     string
+	httpClient  *http.Client
+	rateLimit   time.Duration
 	lastRequest time.Time
 }
 

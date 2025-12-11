@@ -50,7 +50,7 @@ func (db *CacheDB) importTags(filename string) error {
 	defer file.Close()
 
 	reader := csv.NewReader(file)
-	
+
 	// Skip header
 	if _, err := reader.Read(); err != nil {
 		return err
@@ -115,9 +115,9 @@ func (db *CacheDB) importPosts(filename string) error {
 	defer file.Close()
 
 	reader := csv.NewReader(file)
-	reader.LazyQuotes = true // Handle malformed quotes
+	reader.LazyQuotes = true    // Handle malformed quotes
 	reader.FieldsPerRecord = -1 // Variable fields (some may have empty descriptions)
-	
+
 	// Skip header
 	if _, err := reader.Read(); err != nil {
 		return err

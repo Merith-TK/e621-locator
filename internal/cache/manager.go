@@ -74,7 +74,7 @@ func (m *Manager) InitializeCache() error {
 	// Try to find CSV files for today or recent dates
 	today := time.Now()
 	var foundDate *time.Time
-	
+
 	// Check last 7 days for files
 	for i := 0; i < 7; i++ {
 		checkDate := today.AddDate(0, 0, -i)
