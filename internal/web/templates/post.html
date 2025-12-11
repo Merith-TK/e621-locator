@@ -1,59 +1,88 @@
-{{template "base.html" .}}
-
-{{define "content"}}
-<div class="post-detail">
-    <div class="post-header">
-        <h1>Post #{{.Post.E621PostID}}</h1>
-        <div class="post-meta">
-            <span class="rating rating-{{.Post.Post.Rating}}">{{.Post.Post.Rating}}</span>
-            <span class="score">Score: {{.Post.Post.Score}}</span>
-            <span class="favs">Favs: {{.Post.Post.FavCount}}</span>
-            <span class="comments">Comments: {{.Post.Post.CommentCount}}</span>
+{{define "post.html"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Title}} - e621 Locator</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <div class="nav-brand">
+                <a href="/">🦊 e621 Locator</a>
+            </div>
+            <div class="nav-links">
+                <a href="/">Gallery</a>
+                <a href="/tags">Tags</a>
+                <a href="/search">Search</a>
+            </div>
         </div>
-    </div>
+    </nav>
 
-    <div class="post-image">
-        <img src="/images/{{.Post.Post.ID}}_{{.Post.Post.MD5Hash}}{{fileExt .Post.Post.LocalPath}}" 
-             alt="Post #{{.Post.Post.ID}}">
-    </div>
-
-    <div class="post-info">
-        <div class="info-section">
-            <h2>Information</h2>
-            <table class="info-table">
-                <tr>
-                    <td>e621 Post:</td>
-                    <td><a href="https://e621.net/posts/{{.Post.E621PostID}}" target="_blank">#{{.Post.E621PostID}}</a></td>
-                </tr>
-                <tr>
-                    <td>MD5:</td>
-                    <td><code>{{.Post.Post.MD5Hash}}</code></td>
-                </tr>
-                <tr>
-                    <td>Original Filename:</td>
-                    <td>{{.Post.Post.OriginalFilename}}</td>
-                </tr>
-                <tr>
-                    <td>Uploaded:</td>
-                    <td>{{.Post.Post.CreatedAt.Format "2006-01-02 15:04:05"}}</td>
-                </tr>
-                {{if .Post.Post.Description}}
-                <tr>
-                    <td>Description:</td>
-                    <td>{{.Post.Post.Description}}</td>
-                </tr>
-                {{end}}
-            </table>
-        </div>
-
-        <div class="info-section">
+    <main class="container">
+<div class="post-detail-layout">
+    <!-- Left sidebar with tags (25%) -->
+    <aside class="post-sidebar">
+        <div class="sidebar-section">
             <h2>Tags ({{len .Post.Tags}})</h2>
-            <div class="tags-list">
+            <div class="tags-list-vertical">
                 {{range .Post.Tags}}
                 <a href="/search?q={{.Name}}" class="tag tag-category-{{.Category}}">{{.Name}}</a>
                 {{end}}
             </div>
         </div>
+    </aside>
+
+    <!-- Main content area (75%) -->
+    <div class="post-main">
+        <!-- Image container - centered to full viewport width -->
+        <div class="post-image-container">
+            <img src="/images/{{.Post.Post.ID}}_{{.Post.Post.MD5Hash}}{{fileExt .Post.Post.LocalPath}}" 
+                 alt="Post #{{.Post.Post.ID}}"
+                 class="post-image"
+                 id="postImage">
+            <a href="/images/{{.Post.Post.ID}}_{{.Post.Post.MD5Hash}}{{fileExt .Post.Post.LocalPath}}" 
+               target="_blank" 
+               class="open-full-btn"
+               title="Open full image in new tab">
+                ⤢
+            </a>
+        </div>
+
+        <!-- Post info below image -->
+        <div class="post-info-below">
+            <div class="info-section">
+                <h2>Information</h2>
+                    {{if .Post.Post.E621PostID}}
+                    <tr>
+                        <td>e621 Post:</td>
+                        <td><a href="https://e621.net/posts/{{.Post.Post.E621PostID}}" target="_blank">#{{.Post.Post.E621PostID}}</a></td>
+                    </tr>
+                    <br>
+                    {{end}}
+                    {{if .Post.Post.Description}}
+                    <tr>
+                        <td>Description:</td>
+                        <td>{{.Post.Post.Description}}</td>
+                    </tr>
+                    <br>
+                    {{end}}
+                </table>
+            </div>
+        </div>
     </div>
 </div>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <p>e621 Locator - Local e621 Archive Browser</p>
+        </div>
+    </footer>
+
+    <script src="/static/js/main.js"></script>
+</body>
+</html>
 {{end}}

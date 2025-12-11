@@ -1,6 +1,27 @@
-{{template "base.html" .}}
+{{define "search.html"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Title}} - e621 Locator</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <div class="nav-brand">
+                <a href="/">🦊 e621 Locator</a>
+            </div>
+            <div class="nav-links">
+                <a href="/">Gallery</a>
+                <a href="/tags">Tags</a>
+                <a href="/search">Search</a>
+            </div>
+        </div>
+    </nav>
 
-{{define "content"}}
+    <main class="container">
 <div class="search-header">
     <h1>Search</h1>
     <form class="search-form" method="get" action="/search">
@@ -34,8 +55,8 @@
         {{range .Posts}}
         <div class="gallery-item">
             <a href="/post/{{.Post.ID}}">
-                <img src="/images/{{.Post.MD5Hash}}{{fileExt .Post.LocalPath}}" 
-                     alt="Post #{{.Post.E621PostID}}"
+                <img src="/images/{{.Post.ID}}_{{.Post.MD5Hash}}{{fileExt .Post.LocalPath}}" 
+                     alt="Post #{{.Post.ID}}"
                      loading="lazy">
             </a>
             <div class="item-info">
@@ -60,4 +81,15 @@
     </ul>
 </div>
 {{end}}
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <p>e621 Locator - Local e621 Archive Browser</p>
+        </div>
+    </footer>
+
+    <script src="/static/js/main.js"></script>
+</body>
+</html>
 {{end}}
