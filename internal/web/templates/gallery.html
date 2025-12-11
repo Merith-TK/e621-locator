@@ -33,7 +33,7 @@
     {{range .Posts}}
     <div class="gallery-item">
         <a href="/post/{{.Post.ID}}">
-            <img src="/images/{{.Post.MD5Hash}}{{fileExt .Post.LocalPath}}" 
+            <img src="/images/{{.Post.E621PostID}}_{{.Post.MD5Hash}}{{fileExt .Post.LocalPath}}" 
                  alt="Post #{{.Post.E621PostID}}"
                  loading="lazy">
         </a>
