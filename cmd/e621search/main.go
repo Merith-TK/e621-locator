@@ -22,7 +22,7 @@ func run() error {
 	copyFiles := flag.Bool("copy-files", false, "Copy files instead of moving them")
 	updateCache := flag.Bool("update-cache", false, "Force update of e621 cache database")
 	srv := flag.Bool("srv", false, "Start web GUI server")
-	srvAddr := flag.String("addr", ":8080", "Web server address (default :8080)")
+	srvAddr := flag.String("addr", ":3080", "Web server address (default :3080)")
 	flag.Parse()
 
 	isDryRun := *dryRun || *dryRunShort

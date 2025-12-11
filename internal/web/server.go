@@ -54,15 +54,13 @@ func (s *Server) Start() error {
 	// Image files
 	mux.Handle("/images/", http.StripPrefix("/images/", http.FileServer(http.Dir(s.imagePath))))
 
-	// Routes
-	mux.HandleFunc("/", s.handleGallery)
-	mux.HandleFunc("/post/", s.handlePost)
+	// Routes - order matters! More specific routes first
 	mux.HandleFunc("/tags", s.handleTags)
 	mux.HandleFunc("/search", s.handleSearch)
-
-	// API routes
+	mux.HandleFunc("/post/", s.handlePost)
 	mux.HandleFunc("/api/posts", s.handleAPIPosts)
 	mux.HandleFunc("/api/post/", s.handleAPIPost)
+	mux.HandleFunc("/", s.handleGallery) // Catch-all, must be last
 
 	log.Printf("Starting web server on %s", s.addr)
 	return http.ListenAndServe(s.addr, s.loggingMiddleware(mux))
@@ -78,6 +76,14 @@ func (s *Server) loggingMiddleware(next http.Handler) http.Handler {
 
 // handleGallery shows the main gallery view
 func (s *Server) handleGallery(w http.ResponseWriter, r *http.Request) {
+	// Only handle exact "/" path, not all paths
+	if r.URL.Path != "/" {
+		http.NotFound(w, r)
+		return
+	}
+
+	log.Printf("handleGallery called")
+
 	// Get pagination params
 	page := 1
 	if p := r.URL.Query().Get("page"); p != "" {
@@ -89,6 +95,8 @@ func (s *Server) handleGallery(w http.ResponseWriter, r *http.Request) {
 	limit := 50
 	offset := (page - 1) * limit
 
+	log.Printf("Fetching posts: limit=%d, offset=%d", limit, offset)
+
 	// Get posts
 	posts, err := s.db.GetPostsPaginated(limit, offset)
 	if err != nil {
@@ -96,6 +104,8 @@ func (s *Server) handleGallery(w http.ResponseWriter, r *http.Request) {
 		log.Printf("Error loading posts: %v", err)
 		return
 	}
+
+	log.Printf("Loaded %d posts", len(posts))
 
 	// Get total count for pagination
 	totalCount, err := s.db.GetTotalPostCount()
@@ -106,6 +116,8 @@ func (s *Server) handleGallery(w http.ResponseWriter, r *http.Request) {
 	}
 
 	totalPages := (totalCount + limit - 1) / limit
+
+	log.Printf("Total count: %d, Total pages: %d", totalCount, totalPages)
 
 	data := map[string]interface{}{
 		"Title":      "Gallery",
@@ -118,10 +130,15 @@ func (s *Server) handleGallery(w http.ResponseWriter, r *http.Request) {
 		"NextPage":   page + 1,
 	}
 
+	log.Printf("Executing template with %d posts", len(posts))
+
 	if err := s.templates.ExecuteTemplate(w, "gallery.html", data); err != nil {
 		http.Error(w, "Failed to render template", http.StatusInternalServerError)
 		log.Printf("Error rendering template: %v", err)
+		return
 	}
+
+	log.Printf("Template rendered successfully")
 }
 
 // handlePost shows a single post detail page
