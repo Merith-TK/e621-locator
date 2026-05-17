@@ -11,6 +11,7 @@ import (
 	"github.com/Merith-TK/e621-locator/internal/config"
 	"github.com/Merith-TK/e621-locator/internal/database"
 	"github.com/Merith-TK/e621-locator/internal/hasher"
+	"github.com/Merith-TK/e621-locator/internal/paths"
 )
 
 // Stats tracks import statistics
@@ -26,7 +27,13 @@ func runImport(cfg *config.Config, importPath string, isDryRun, shouldCopy bool)
 	fmt.Printf("E621 Locator v1.0\n")
 	fmt.Printf("Import path: %s\n", importPath)
 	fmt.Printf("Database: %s\n", cfg.DatabasePath)
-	fmt.Printf("Cache: e621_cache.db\n")
+
+	cacheDBPath, err := paths.GetCacheDBPath()
+	if err != nil {
+		return fmt.Errorf("failed to get cache DB path: %w", err)
+	}
+	fmt.Printf("Cache: %s\n", cacheDBPath)
+
 	fmt.Printf("Image store: %s\n", cfg.ImageStorePath)
 	if isDryRun {
 		fmt.Printf("DRY RUN MODE - Files will not be moved\n")
@@ -34,7 +41,12 @@ func runImport(cfg *config.Config, importPath string, isDryRun, shouldCopy bool)
 	fmt.Println()
 
 	// Initialize cache
-	cacheManager, err := cache.NewManager("e621_cache.db", ".reference/db_dumps")
+	dumpsDir, err := paths.GetDumpsDir()
+	if err != nil {
+		return fmt.Errorf("failed to get dumps directory: %w", err)
+	}
+
+	cacheManager, err := cache.NewManager(cacheDBPath, dumpsDir)
 	if err != nil {
 		return fmt.Errorf("failed to create cache manager: %w", err)
 	}
@@ -60,7 +72,7 @@ func runImport(cfg *config.Config, importPath string, isDryRun, shouldCopy bool)
 
 	if !hasMetadata {
 		fmt.Println("Copying metadata from cache to local database...")
-		if err := db.CopyMetadataFromCache("e621_cache.db"); err != nil {
+		if err := db.CopyMetadataFromCache(cacheDBPath); err != nil {
 			return fmt.Errorf("failed to copy metadata: %w", err)
 		}
 		fmt.Println()
