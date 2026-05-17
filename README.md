@@ -1,36 +1,45 @@
 # E621 Locator
 
-A Go-based tool to hash local images, query the e621 booru API for matches, and store metadata in a local SQLite database.
+A Go-based tool to hash local images, match them against the e621 public database dumps, and browse the results via a local web UI. No API key required.
 
 ## Features
 
-- 🔍 Calculate MD5 hashes of local images
-- 🌐 Query e621 API by file hash
-- 💾 Store metadata in SQLite database
-- 🏷️ Save tags, sources, parent/child relationships, and pool memberships
-- 📁 Organize matched images in a dedicated folder
-- 🔒 Dry-run mode for safe testing
+- No e621 API key required — works entirely from public database exports
+- MD5-based image matching against a local SQLite cache
+- Stores matched post metadata (tags, sources, pools, relationships)
+- Organizes matched images into a dedicated folder
+- Built-in web UI for browsing and searching your matched collection
+- Dry-run mode for safe testing
+- Cross-platform data directories (Windows AppData, XDG on Linux, macOS)
 
 ## Setup
 
-1. **Clone the repository**
+1. **Clone and build**
    ```bash
    git clone https://github.com/Merith-TK/e621-locator.git
    cd e621-locator
-   ```
-
-2. **Configure your API key**
-   - Copy `.env.example` to `.env`
-   - Get your e621 API credentials from https://e621.net/users/home
-   - Edit `.env` and set your credentials:
-     ```
-     E621API=your_username:your_api_key_here
-     ```
-
-3. **Build the project**
-   ```bash
    go build -o e621search.exe ./cmd/e621search
    ```
+
+2. **Download database dumps**
+
+   Go to https://e621.net/db_export/ and download the following files for today's date (format: `YYYY-MM-DD`):
+   - `posts-YYYY-MM-DD.csv.gz` (required)
+   - `tags-YYYY-MM-DD.csv.gz` (required)
+   - `tag_aliases-YYYY-MM-DD.csv.gz` (optional)
+   - `tag_implications-YYYY-MM-DD.csv.gz` (optional)
+   - `pools-YYYY-MM-DD.csv.gz` (optional)
+
+   Place the downloaded `.gz` files in either your **Downloads folder** (they will be detected automatically) or the dumps directory shown by:
+   ```bash
+   e621search --show-paths
+   ```
+
+3. **Build the cache**
+   ```bash
+   e621search --update-cache
+   ```
+   This only needs to be done once (or when you want to refresh to a newer dump).
 
 ## Usage
 
@@ -46,58 +55,71 @@ Process images from a specific folder:
 e621search C:\path\to\images
 ```
 
-Or drag and drop a folder onto the exe in Windows!
+On Windows you can also drag and drop a folder onto the exe.
 
-### Options
-
-- `--dry-run` or `-n`: Don't move files or write to database, just report what would be done
-- `--srv`: Start web GUI (not yet implemented)
-
-### Example
+### Start the Web UI
 
 ```bash
-# Create an import folder
-mkdir import
+e621search --srv
+```
 
-# Copy your images to the import folder
-cp /path/to/images/* import/
+Then open http://localhost:3080 in your browser. Use `--addr` to change the listen address:
+```bash
+e621search --srv --addr :8080
+```
 
-# Run the tool
+### All Options
+
+| Flag | Description |
+|------|-------------|
+| `--dry-run`, `-n` | Report matches without moving files or writing to the database |
+| `--copy-files` | Copy files instead of moving them |
+| `--update-cache` | Rebuild the local cache from CSV dump files |
+| `--show-paths` | Print the paths used for data storage |
+| `--srv` | Start the web UI server |
+| `--addr <addr>` | Web server listen address (default: `:3080`) |
+
+### Example Workflow
+
+```bash
+# 1. Build the cache from downloaded dumps
+e621search --update-cache
+
+# 2. Test what would be matched (no changes made)
+e621search --dry-run
+
+# 3. Run the actual import
 e621search
 
-# Or test first with dry-run
-e621search --dry-run
+# 4. Browse results
+e621search --srv
 ```
 
 ## How It Works
 
-1. **Scanning**: The tool scans the import folder for image files
-2. **Hashing**: Calculates MD5 hash for each image
-3. **Querying**: Searches e621 API using the hash
-4. **Storing**: If found:
-   - Saves metadata to `.e621search.sql` database
-   - Moves image to `.e621search/` folder with hash-based filename
-   - Stores tags, sources, parent/child relationships, and pools
+1. **Cache**: On first run (or after `--update-cache`), the downloaded e621 CSV dumps are imported into a local SQLite cache database stored in your user data directory.
+2. **Hashing**: Each image in the import folder is MD5-hashed.
+3. **Matching**: The hash is looked up in the local cache — no network requests needed.
+4. **Storing**: Matched images are moved to the image store and their metadata (tags, sources, pools, relationships) is saved to a local database.
+5. **Browsing**: The `--srv` flag launches a web UI to search and browse the matched collection.
 
-## Database Structure
+## Data Locations
 
-The SQLite database stores:
-- **Posts**: Basic post information (ID, rating, score, etc.)
-- **Tags**: Categorized tags (general, artist, copyright, character, species, meta, lore)
-- **Sources**: Source URLs
-- **Pools**: Pool memberships
-- **Relationships**: Parent/child post relationships
+Run `e621search --show-paths` to see exact paths for your OS.
 
-## File Organization
+| Platform | User Data Directory |
+|----------|-------------------|
+| Windows | `%APPDATA%\e621search\` |
+| Linux | `$XDG_DATA_HOME/e621search/` (or `~/.local/share/e621search/`) |
+| macOS | `~/Library/Application Support/e621search/` |
+
+The local database and image store are written to the current working directory:
 
 ```
-project/
-├── .e621search.sql        # SQLite database
-├── .e621search/           # Matched images (stored by MD5 hash)
-│   ├── abc123def456.jpg
-│   └── ...
-└── import/                # Place images here to process
-    └── ...
+./
+├── .e621search.sql    # matched post metadata
+└── .e621search/       # matched images (named by MD5 hash)
+```
 ```
 
 ## Rate Limiting
